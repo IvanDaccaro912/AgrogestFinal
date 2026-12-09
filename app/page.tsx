@@ -1,8 +1,8 @@
 export default function Inicio() {
   return (
-    <div>
-      <h1>Agrogest</h1>
-      <p>pagina principal</p>
+    <div className="p-6">
+      <h1 className="text-3xl">Agrogest</h1>
+      <p className="mt-2">pagina principal</p>
     </div>
   );
 }

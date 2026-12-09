@@ -25,7 +25,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <nav>
+        <nav className="flex gap-6 p-4 bg-green-800 text-white">
           <Link href="/">Inicio</Link>
           <Link href="/campos">Campos</Link>
         </nav>

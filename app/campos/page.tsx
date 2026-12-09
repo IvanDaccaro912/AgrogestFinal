@@ -1,8 +1,8 @@
 export default function Campos() {
   return (
-    <div>
-      <h1>Campos</h1>
-      <p>esta pagina es para la gestion de los campos</p>
+    <div className="p-6">
+      <h1 className="text-3xl">Campos</h1>
+      <p className="mt-2">esta pagina es para la gestion de los campos</p>
     </div>
   );
 }
