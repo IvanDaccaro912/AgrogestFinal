@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const campos = [
     { id: "1", nombre: "Campo1", ubicacion: "Santa Cruz", hectareas: "100" },
@@ -13,14 +14,24 @@ export default function Campos() {
             <p className="mt-2">esta pagina es para la gestion de los campos</p>
             <Button>Nuevo campo</Button>
 
-            <ul className="mt-4">
-                {campos.map((campo) => (
-                    <li key={campo.id}>
-                        {campo.nombre} - {campo.ubicacion} - {campo.hectareas} ha
-                    </li>
-                ))
-                }
-            </ul>
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>Campo</TableHead>
+                        <TableHead>Ubicacion</TableHead>
+                        <TableHead>Hectareas</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {campos.map((campo) => (
+                        <TableRow key={campo.id}>
+                            <TableCell>{campo.nombre}</TableCell>
+                            <TableCell>{campo.ubicacion}</TableCell>
+                            <TableCell>{campo.hectareas}</TableCell>
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
         </div>
     );
 }
