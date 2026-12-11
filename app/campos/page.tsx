@@ -20,6 +20,15 @@ export default function Campos() {
     const [ubicacion, setUbicacion] = useState("")
     const [hectareas, setHectareas] = useState("")
 
+    function agregar() {
+        setCampos([...campos, { id: String(campos.length +1), nombre: nombre, ubicacion: ubicacion, hectareas: Number(hectareas)},
+
+        ]);
+        setNombre("");
+        setUbicacion("");
+        setHectareas("");
+    };
+
     return (
         <div className="p-6">
             <h1 className="text-3xl font-bold">Campos</h1>
@@ -28,8 +37,9 @@ export default function Campos() {
                 <Input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre"></Input>
                 <Input value={ubicacion} onChange={(e) => setUbicacion(e.target.value)} placeholder="Ubicacion"></Input>
                 <Input value={hectareas} onChange={(e) => setHectareas(e.target.value)} placeholder="Hectareas"></Input>
+                    <Button onClick={agregar}>Agregar</Button>
             </div>
-            <Button>Nuevo campo</Button>
+        
 
             <Table>
                 <TableHeader>
