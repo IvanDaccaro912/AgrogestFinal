@@ -2,32 +2,36 @@
 
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 
-
+type Campo =  {id: string; nombre: string, ubicacion: string; hectareas: string}
 
 export default function Campos() {
-    const [campos, setCampos] = useState(
-
-        [
-            { id: "1", nombre: "Campo1", ubicacion: "Santa Cruz", hectareas: 100 },
-            { id: "2", nombre: "Campo2", ubicacion: "Cordoba", hectareas: 200 },
-            { id: "3", nombre: "Campo3", ubicacion: "Neuquen", hectareas: 50 },
-        ]);
+    const [campos, setCampos] = useState<Campo[]>([]);
 
     const [nombre, setNombre] = useState("")
     const [ubicacion, setUbicacion] = useState("")
     const [hectareas, setHectareas] = useState("")
 
     function agregar() {
-        setCampos([...campos, { id: String(campos.length +1), nombre: nombre, ubicacion: ubicacion, hectareas: Number(hectareas)},
+        setCampos([...campos, { id: String(campos.length +1), nombre: nombre, ubicacion: ubicacion, hectareas: (hectareas)},
 
         ]);
         setNombre("");
         setUbicacion("");
         setHectareas("");
     };
+
+async function cargar() {
+    const respuesta = await fetch("/api/campos");
+    const json = await respuesta.json();
+    setCampos(json.data);
+}
+
+useEffect(()=> {
+    cargar();
+}, []);
 
     return (
         <div className="p-6">
@@ -61,4 +65,7 @@ export default function Campos() {
             </Table>
         </div>
     );
+
+
+
 }
