@@ -1,0 +1,842 @@
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+/**
+ * =========================
+ * GEOGRAFÍA PRODUCTIVA
+ * =========================
+ */
+
+model Campo {
+  id        String    @id @default(uuid())
+  nombre    String
+  ubicacion String?
+  hectareas Decimal?  @db.Decimal(18, 4)
+  notas     String?
+  lotes     Lote[]
+  deletedAt DateTime?
+
+  @@unique([nombre])
+}
+
+model Lote {
+  id            String    @id @default(uuid())
+  campoId       String
+  nombre        String
+  superficieHa  Decimal   @db.Decimal(18, 4)
+  tipoSueloId   String?
+  cultivoPlanId String?
+  notas         String?
+  deletedAt     DateTime?
+
+  campo         Campo         @relation(fields: [campoId], references: [id])
+  cultivoPlanes CultivoPlan[]
+  actividades   Actividad[]
+  cosechas      Cosecha[]
+  tipoSuelo     TipoSuelo?    @relation(fields: [tipoSueloId], references: [id])
+
+  @@unique([campoId, nombre])
+  @@index([campoId])
+}
+
+model TipoSuelo {
+  id          String  @id @default(uuid())
+  nombre      String  @unique
+  descripcion String?
+  lotes       Lote[]
+}
+
+enum PlanEstado {
+  PLANIFICADO
+  EN_CURSO
+  FINALIZADO
+  CANCELADO
+}
+
+model CultivoPlan {
+  id                   String     @id @default(uuid())
+  loteId               String
+  campania             String
+  productoId           String
+  fechaSiembra         DateTime?
+  fechaCosechaEstimada DateTime?
+  estado               PlanEstado @default(PLANIFICADO)
+  deletedAt            DateTime?
+
+  lote     Lote     @relation(fields: [loteId], references: [id])
+  producto Producto @relation(fields: [productoId], references: [id])
+
+  actividades Actividad[]
+  cosechas    Cosecha[]
+  compraItems CompraItem[]
+
+  @@unique([loteId, campania, productoId])
+  @@index([loteId])
+  @@index([productoId])
+}
+
+/**
+ * =========================
+ * CATÁLOGOS
+ * =========================
+ */
+
+model UnidadMedida {
+  id          String  @id @default(uuid())
+  codigo      String  @unique
+  descripcion String?
+
+  // Relaciones con nombre para desambiguar
+  productos   Producto[]             @relation("UnidadBase")
+  actividades Actividad[]            @relation("UnidadMedidaActividad")
+  actProd     ActividadProducto[]
+  movsInv     MovimientoInventario[] @relation("UnidadMovInv")
+  compraItems CompraItem[]           @relation("UnidadCompraItem")
+}
+
+enum CategoriaTipo {
+  INSUMO
+  COSECHA
+  MAQUINARIA
+  OTRO
+}
+
+model CategoriaProducto {
+  id        String        @id @default(uuid())
+  nombre    String
+  tipo      CategoriaTipo
+  productos Producto[]
+
+  @@unique([tipo, nombre])
+}
+
+enum ProductoTipo {
+  INSUMO
+  COSECHA
+  MAQUINARIA
+  OTRO
+}
+
+model Producto {
+  id           String       @id @default(uuid())
+  nombre       String
+  tipo         ProductoTipo @default(INSUMO)
+  categoriaId  String
+  unidadBaseId String
+  deletedAt    DateTime?
+
+  categoria  CategoriaProducto @relation(fields: [categoriaId], references: [id])
+  unidadBase UnidadMedida      @relation("UnidadBase", fields: [unidadBaseId], references: [id])
+
+  inventarios        InventarioInsumo[]
+  movsInv            MovimientoInventario[]
+  compraItems        CompraItem[]
+  stockCosecha       StockCosecha[]
+  movsCosecha        MovimientoCosecha[]
+  ventaItems         VentaItem[]
+  actividadProductos ActividadProducto[]
+  cosechas           Cosecha[]
+  cultivoPlanes      CultivoPlan[]
+  calidades          Calidad[]
+
+  @@unique([tipo, nombre])
+}
+
+model Deposito {
+  id                   String                 @id @default(uuid())
+  nombre               String
+  ubicacion            String?
+  inv                  InventarioInsumo[]
+  MovimientoInventario MovimientoInventario[]
+  ActividadProducto    ActividadProducto[]
+  CompraItem           CompraItem[]
+
+  @@unique([nombre])
+}
+
+model InventarioInsumo {
+  id          String    @id @default(uuid())
+  productoId  String
+  depositoId  String?
+  stock       Decimal   @db.Decimal(18, 4)
+  minStock    Decimal?  @db.Decimal(18, 4)
+  maxStock    Decimal?  @db.Decimal(18, 4)
+  vencimiento DateTime?
+  deletedAt   DateTime?
+
+  producto Producto  @relation(fields: [productoId], references: [id])
+  deposito Deposito? @relation(fields: [depositoId], references: [id])
+
+  @@unique([productoId, depositoId])
+  @@index([productoId])
+}
+
+model MovimientoInventario {
+  id            String   @id @default(uuid())
+  fecha         DateTime @default(now())
+  tipo          InvTipo
+  productoId    String
+  depositoId    String?
+  cantidad      Decimal  @db.Decimal(18, 4)
+  unidadId      String
+  costoUnitario Decimal? @db.Decimal(18, 2)
+  actividadId   String?
+  compraItemId  String?
+  notas         String?
+
+  producto            Producto           @relation(fields: [productoId], references: [id])
+  unidad              UnidadMedida       @relation("UnidadMovInv", fields: [unidadId], references: [id])
+  actividad           Actividad?         @relation(fields: [actividadId], references: [id])
+  compraItem          CompraItem?        @relation(fields: [compraItemId], references: [id])
+  deposito            Deposito?          @relation(fields: [depositoId], references: [id])
+  ActividadProducto   ActividadProducto? @relation(fields: [actividadProductoId], references: [id])
+  actividadProductoId String?
+
+  @@index([productoId, fecha])
+}
+
+enum InvTipo {
+  ALTA
+  USO
+  AJUSTE
+  BAJA
+}
+
+/**
+ * =========================
+ * ACTIVIDADES
+ * =========================
+ */
+
+model TipoActividad {
+  id          String      @id @default(uuid())
+  codigo      String      @unique
+  descripcion String?
+  actividades Actividad[]
+}
+
+model EstadoActividad {
+  id          String      @id @default(uuid())
+  codigo      String      @unique // PLANNED|IN_PROGRESS|DONE|CANCELED
+  actividades Actividad[]
+}
+
+model Calidad {
+  id          String  @id @default(uuid())
+  productoId  String
+  codigo      String
+  descripcion String?
+
+  producto Producto @relation(fields: [productoId], references: [id])
+
+  actividades Actividad[]
+  stocks      StockCosecha[]
+  movs        MovimientoCosecha[]
+  ventas      VentaItem[]
+  cosechas    Cosecha[]
+
+  @@unique([productoId, codigo])
+  @@index([productoId])
+}
+
+model Actividad {
+  id             String    @id @default(uuid())
+  loteId         String
+  cultivoPlanId  String?
+  tipoId         String
+  estadoId       String
+  fechaInicio    DateTime
+  fechaFin       DateTime?
+  unidadTiempo   ActTiempo
+  notas          String?
+  calidadId      String?
+  unidadMedidaId String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+
+  lote         Lote            @relation(fields: [loteId], references: [id])
+  plan         CultivoPlan?    @relation(fields: [cultivoPlanId], references: [id])
+  tipo         TipoActividad   @relation(fields: [tipoId], references: [id])
+  estado       EstadoActividad @relation(fields: [estadoId], references: [id])
+  calidad      Calidad?        @relation(fields: [calidadId], references: [id])
+  unidadMedida UnidadMedida?   @relation("UnidadMedidaActividad", fields: [unidadMedidaId], references: [id])
+
+  insumos     ActividadProducto[]
+  manoObra    ActividadManoObra[]
+  usos        UsoMaquinaria[]
+  movsInv     MovimientoInventario[]
+  compraItems CompraItem[]
+
+  @@index([loteId, tipoId, estadoId, fechaInicio])
+}
+
+enum ActTiempo {
+  HORA
+  DIA
+}
+
+model ActividadProducto {
+  id            String  @id @default(uuid())
+  actividadId   String
+  productoId    String
+  depositoId    String?
+  cantidad      Decimal @db.Decimal(18, 4)
+  unidadId      String
+  costoUnitario Decimal @db.Decimal(18, 2)
+
+  actividad Actividad    @relation(fields: [actividadId], references: [id])
+  producto  Producto     @relation(fields: [productoId], references: [id])
+  unidad    UnidadMedida @relation(fields: [unidadId], references: [id])
+  deposito  Deposito?    @relation(fields: [depositoId], references: [id])
+
+  movsInv MovimientoInventario[]
+
+  @@index([actividadId])
+}
+
+model ActividadManoObra {
+  id           String  @id @default(uuid())
+  actividadId  String
+  // El nombre queda copiado en cada tarea. `trabajadorId` es null en las cargadas antes de la lista de
+  // trabajadores (texto libre). `rol` es lo que hizo en ESTA tarea (peón, tractorista…): no depende del
+  // trabajador, que un día hace una cosa y otro día otra. `horas`: las previstas hasta que la actividad
+  // se completa; ahí, las reales (lib/actividades/completar.ts).
+  trabajadorId String?
+  persona      String
+  rol          String?
+  horas        Decimal @db.Decimal(18, 4)
+  // Sin uso desde el 2/11/2026 (decisión de Iván: control de horas, sin sueldos). Queda por las tareas
+  // cargadas antes; las nuevas no la guardan.
+  tarifaHora   Decimal? @db.Decimal(18, 2)
+
+  actividad  Actividad   @relation(fields: [actividadId], references: [id])
+  trabajador Trabajador? @relation(fields: [trabajadorId], references: [id])
+
+  @@index([actividadId])
+  @@index([trabajadorId])
+}
+
+/// Cómo cobra un trabajador: solo como dato (decisión de Iván: el programa controla quién trabajó y
+/// cuántas horas, no calcula sueldos).
+enum FormaCobro {
+  MENSUAL
+  POR_HORA
+  POR_TRABAJO
+  POR_PRODUCCION
+}
+
+/// Personas que trabajan en el campo (pedido de Iván y Claudio). Se eligen al cargar una actividad; las
+/// horas salen de ActividadManoObra. Cada trabajador tiene su usuario para entrar (decisión de Iván,
+/// 2/11/2026): `usuarioId` es null solo en los cargados antes, hasta que el administrador les da uno.
+model Trabajador {
+  id          String      @id @default(uuid())
+  nombre      String
+  usuarioId   String?     @unique
+  formaCobro  FormaCobro?
+  // Vive en el campo (casero, encargado…): dato para el control, no cambia ningún cálculo.
+  viveEnCampo Boolean     @default(false)
+  // Sin uso desde el 2/11/2026: el rol va en cada tarea (ActividadManoObra.rol) y no hay tarifa
+  // (control sin sueldos). Quedan por los trabajadores cargados antes.
+  tipo        String?
+  tarifaHora  Decimal?    @db.Decimal(18, 2)
+  telefono    String?
+  notas       String?
+  createdAt   DateTime    @default(now())
+  deletedAt   DateTime?
+
+  usuario        Usuario?            @relation(fields: [usuarioId], references: [id])
+  manoObra       ActividadManoObra[]
+  mantenimientos Mantenimiento[]
+
+  @@index([nombre])
+}
+
+/**
+ * =========================
+ * MAQUINARIA / MANTENIMIENTO
+ * =========================
+ */
+
+enum MaquinariaOrigenAlta {
+  MANUAL
+  COMPRA
+}
+
+model Maquinaria {
+  id        String  @id @default(uuid())
+  nombre    String
+  categoria String?
+
+  codigoInterno String? @unique
+  numeroSerie   String? @unique
+  patente       String? @unique
+  marca         String?
+  modelo        String?
+  anio          Int?
+  ubicacion     String?
+
+  origenAlta          MaquinariaOrigenAlta @default(MANUAL)
+  fechaAdquisicion    DateTime?
+  costoAdquisicionArs Decimal?             @db.Decimal(18, 2)
+
+  estado                         MqEstado @default(OPERATIVA)
+  horasUsoAcumuladas             Decimal  @default(0) @db.Decimal(18, 4)
+  periodicidadMantenimientoHoras Decimal? @db.Decimal(18, 4)
+  periodicidadMantenimientoDias  Int?
+  alertaPreviaHoras              Decimal? @db.Decimal(18, 4)
+  alertaPreviaDias               Int?
+
+  fechaAlta DateTime  @default(now())
+  usada     Boolean   @default(false)
+  notas     String?
+  deletedAt DateTime?
+
+  usos           UsoMaquinaria[]
+  mantenimientos Mantenimiento[]
+  compraItems    CompraItem[]
+
+  @@index([estado])
+  @@index([categoria])
+  @@index([marca])
+  @@index([ubicacion])
+  @@index([fechaAdquisicion])
+}
+
+enum MqEstado {
+  OPERATIVA
+  EN_MANTENIMIENTO
+  FUERA_DE_SERVICIO
+}
+
+enum MntEstado {
+  PROGRAMADO
+  EN_PROGRESO
+  COMPLETADO
+  CANCELADO
+}
+
+model TipoMantenimiento {
+  id             String          @id @default(uuid())
+  codigo         String          @unique // PREVENTIVO|CORRECTIVO|EMERGENCIA
+  mantenimientos Mantenimiento[]
+}
+
+model Mantenimiento {
+  id                String    @id @default(uuid())
+  maquinariaId      String
+  tipoId            String
+  estado            MntEstado @default(PROGRAMADO)
+  programadoPara    DateTime?
+  ejecutadoEn       DateTime?
+  horasAlEjecutar   Decimal?  @db.Decimal(18, 4)
+  costoArs          Decimal?  @db.Decimal(18, 2)
+  // Quién lo hace (pedido de Iván y Claudio, 2/11/2026): un técnico o un trabajador de la lista
+  // (`trabajadorId`, y su nombre copiado en `responsable`), u otra persona escrita a mano (solo
+  // `responsable`). Sus horas suman en el resumen de trabajadores.
+  trabajadorId      String?
+  responsable       String?
+  // Las horas que se calcula que va a llevar el trabajo, y las que llevó al completarlo.
+  horasEstimadas    Decimal?  @db.Decimal(18, 4)
+  horasTrabajo      Decimal?  @db.Decimal(18, 4)
+  alertaPreviaHoras Decimal?  @db.Decimal(18, 4)
+  notas             String?
+  deletedAt         DateTime?
+
+  maquinaria Maquinaria        @relation(fields: [maquinariaId], references: [id])
+  tipo       TipoMantenimiento @relation(fields: [tipoId], references: [id])
+  trabajador Trabajador?       @relation(fields: [trabajadorId], references: [id])
+
+  @@index([maquinariaId, tipoId, programadoPara])
+  @@index([maquinariaId, estado])
+}
+
+model UsoMaquinaria {
+  id           String    @id @default(uuid())
+  actividadId  String
+  maquinariaId String
+  inicio       DateTime?
+  fin          DateTime?
+  horas        Decimal   @db.Decimal(18, 4)
+  observacion  String?
+
+  actividad  Actividad  @relation(fields: [actividadId], references: [id])
+  maquinaria Maquinaria @relation(fields: [maquinariaId], references: [id])
+
+  @@index([actividadId])
+}
+
+/**
+ * =========================
+ * COSECHA / SILOS
+ * =========================
+ */
+
+model Silo {
+  id              String    @id @default(uuid())
+  nombre          String
+  ubicacion       String?
+  capacidadTn     Decimal   @db.Decimal(18, 4)
+  humedadPromedio Decimal?  @db.Decimal(18, 4)
+  deletedAt       DateTime?
+
+  ubicaciones UbicacionSilo[]
+
+  @@unique([nombre])
+}
+
+model UbicacionSilo {
+  id          String   @id @default(uuid())
+  siloId      String
+  celda       String?
+  nivel       String?
+  capacidadTn Decimal? @db.Decimal(18, 4)
+
+  silo     Silo                @relation(fields: [siloId], references: [id])
+  stocks   StockCosecha[]
+  movs     MovimientoCosecha[]
+  ventas   VentaItem[]
+  cosechas Cosecha[]
+
+  @@unique([siloId, celda, nivel])
+  @@index([siloId])
+}
+
+enum StockCosechaEstado {
+  ALMACENADO
+  EN_TRANSITO
+}
+
+model StockCosecha {
+  id              String             @id @default(uuid())
+  productoId      String
+  ubicacionSiloId String
+  calidadId       String
+  humedad         Decimal            @db.Decimal(18, 4)
+  cantidadTn      Decimal            @db.Decimal(18, 4)
+  estado          StockCosechaEstado @default(ALMACENADO)
+  deletedAt       DateTime?
+
+  producto  Producto      @relation(fields: [productoId], references: [id])
+  ubicacion UbicacionSilo @relation(fields: [ubicacionSiloId], references: [id])
+  calidad   Calidad       @relation(fields: [calidadId], references: [id])
+
+  @@unique([productoId, ubicacionSiloId, calidadId])
+  @@index([productoId, ubicacionSiloId, calidadId])
+}
+
+model MovimientoCosecha {
+  id              String         @id @default(uuid())
+  fecha           DateTime       @default(now())
+  tipo            MovCosechaTipo
+  productoId      String
+  calidadId       String?
+  humedad         Decimal        @db.Decimal(18, 4)
+  cantidadTn      Decimal        @db.Decimal(18, 4)
+  ubicacionSiloId String?
+  cosechaId       String?
+  ventaItemId     String?
+  notas           String?
+
+  producto  Producto       @relation(fields: [productoId], references: [id])
+  calidad   Calidad?       @relation(fields: [calidadId], references: [id])
+  ubicacion UbicacionSilo? @relation(fields: [ubicacionSiloId], references: [id])
+  cosecha   Cosecha?       @relation(fields: [cosechaId], references: [id])
+  ventaItem VentaItem?     @relation(fields: [ventaItemId], references: [id])
+
+  @@index([productoId, fecha])
+}
+
+enum MovCosechaTipo {
+  ENTRADA
+  SALIDA
+  AJUSTE
+  TRANSFER_OUT
+  TRANSFER_IN
+}
+
+model Cosecha {
+  id              String         @id @default(uuid())
+  productoId      String
+  producto        Producto       @relation(fields: [productoId], references: [id])
+  loteId          String
+  cultivoPlanId   String?
+  fecha           DateTime
+  rendimientoTn   Decimal        @db.Decimal(18, 4)
+  humedad         Decimal        @db.Decimal(18, 4)
+  calidadId       String
+  destino         DestinoCosecha
+  ubicacionSiloId String?
+  notas           String?
+
+  lote      Lote                @relation(fields: [loteId], references: [id])
+  plan      CultivoPlan?        @relation(fields: [cultivoPlanId], references: [id])
+  calidad   Calidad             @relation(fields: [calidadId], references: [id])
+  ubicacion UbicacionSilo?      @relation(fields: [ubicacionSiloId], references: [id])
+  movs      MovimientoCosecha[]
+
+  @@index([productoId, fecha])
+  @@index([loteId, fecha])
+}
+
+enum DestinoCosecha {
+  SILO
+  VENTA_INMEDIATA
+}
+
+/**
+ * =========================
+ * COMPRAS / PROVEEDORES
+ * =========================
+ */
+
+model CategoriaProveedor {
+  id          String      @id @default(uuid())
+  codigo      String      @unique // INSUMOS|MAQUINAS|TERCERIZADOS|CANJE
+  proveedores Proveedor[]
+}
+
+model Proveedor {
+  id          String    @id @default(uuid())
+  nombre      String
+  cuit        String?
+  categoriaId String
+  contacto    String?
+  deletedAt   DateTime?
+
+  categoria CategoriaProveedor @relation(fields: [categoriaId], references: [id])
+  compras   Compra[]
+
+  @@unique([nombre])
+}
+
+enum CompraEstado {
+  BORRADOR
+  CONFIRMADA
+  ANULADA
+}
+
+enum PagoEstado {
+  PENDIENTE
+  PARCIAL
+  PAGADO
+}
+
+enum CompraItemTipo {
+  INSUMO
+  MAQUINARIA
+  SERVICIO
+}
+
+model Compra {
+  id              String   @id @default(uuid())
+  proveedorId     String
+  fecha           DateTime
+  monedaId        String
+  cotizacionValor Decimal? @db.Decimal(18, 4)
+
+  // NUEVO: estados
+  estado       CompraEstado @default(BORRADOR)
+  pagoEstado   PagoEstado   @default(PENDIENTE)
+  confirmadaAt DateTime?
+  anuladaAt    DateTime?
+
+  total     Decimal   @default(0) @db.Decimal(18, 2)
+  notas     String?
+  deletedAt DateTime?
+
+  proveedor Proveedor    @relation(fields: [proveedorId], references: [id])
+  moneda    Moneda       @relation(fields: [monedaId], references: [id])
+  items     CompraItem[]
+
+  @@index([proveedorId, fecha])
+  @@index([estado, fecha])
+}
+
+model CompraItem {
+  id              String         @id @default(uuid())
+  compraId        String
+  tipo            CompraItemTipo @default(INSUMO)
+  productoId      String?
+  maquinariaId    String?
+  descripcion     String?
+  depositoId      String?
+  cultivoPlanId   String?
+  actividadId     String?
+  cantidad        Decimal        @db.Decimal(18, 4)
+  unidadId        String
+  precioUnitario  Decimal        @db.Decimal(18, 2)
+  bonificacionPct Decimal?       @db.Decimal(5, 4)
+  metadata        Json?          @db.JsonB
+
+  compra Compra @relation(fields: [compraId], references: [id])
+
+  producto   Producto?   @relation(fields: [productoId], references: [id])
+  maquinaria Maquinaria? @relation(fields: [maquinariaId], references: [id])
+
+  plan      CultivoPlan? @relation(fields: [cultivoPlanId], references: [id])
+  actividad Actividad?   @relation(fields: [actividadId], references: [id])
+
+  unidad   UnidadMedida           @relation("UnidadCompraItem", fields: [unidadId], references: [id])
+  deposito Deposito?              @relation(fields: [depositoId], references: [id])
+  movsInv  MovimientoInventario[]
+
+  @@index([compraId])
+  @@index([tipo])
+  @@index([productoId])
+  @@index([maquinariaId])
+  @@index([cultivoPlanId])
+  @@index([actividadId])
+}
+
+/**
+ * =========================
+ * VENTAS / CONTRATOS / CLIENTES
+ * =========================
+ */
+
+model Cliente {
+  id        String    @id @default(uuid())
+  nombre    String
+  cuit      String?
+  contacto  String?
+  deletedAt DateTime?
+
+  ventas    Venta[]
+  contratos ContratoVenta[]
+
+  @@unique([nombre])
+}
+
+model TipoContrato {
+  id        String          @id @default(uuid())
+  codigo    String          @unique // CONTADO|CANJE|FORWARD|A_FIJAR
+  contratos ContratoVenta[]
+}
+
+model ContratoVenta {
+  id                String    @id @default(uuid())
+  clienteId         String
+  tipoId            String
+  fecha             DateTime
+  monedaId          String
+  cotizacionValor   Decimal?  @db.Decimal(18, 4)
+  precioReferencia  Decimal?  @db.Decimal(18, 2)
+  cantidadPactadaTn Decimal?  @db.Decimal(18, 4)
+  vencimiento       DateTime?
+  notas             String?
+  deletedAt         DateTime?
+
+  cliente Cliente      @relation(fields: [clienteId], references: [id])
+  tipo    TipoContrato @relation(fields: [tipoId], references: [id])
+  moneda  Moneda       @relation(fields: [monedaId], references: [id])
+  ventas  Venta[]
+
+  @@index([clienteId, tipoId])
+}
+
+model Moneda {
+  id          String          @id @default(uuid())
+  codigo      String          @unique // ARS|USD
+  descripcion String?
+  compras     Compra[]
+  ventas      Venta[]
+  contratos   ContratoVenta[]
+}
+
+model Venta {
+  id                  String    @id @default(uuid())
+  clienteId           String
+  contratoId          String?
+  fecha               DateTime
+  monedaId            String
+  cotizacionValor     Decimal?  @db.Decimal(18, 4)
+  flete               Decimal?  @db.Decimal(18, 2)
+  descuentoMonto      Decimal?  @db.Decimal(18, 2)
+  descuentoPct        Decimal?  @db.Decimal(5, 4)
+  descuentoHumedadPct Decimal?  @db.Decimal(5, 4)
+  total               Decimal   @db.Decimal(18, 2)
+  notas               String?
+  deletedAt           DateTime?
+
+  cliente  Cliente        @relation(fields: [clienteId], references: [id])
+  contrato ContratoVenta? @relation(fields: [contratoId], references: [id])
+  moneda   Moneda         @relation(fields: [monedaId], references: [id])
+
+  items VentaItem[]
+
+  @@index([clienteId, fecha])
+}
+
+model VentaItem {
+  id                String   @id @default(uuid())
+  ventaId           String
+  productoId        String
+  calidadId         String?
+  humedad           Decimal? @db.Decimal(18, 4)
+  cantidadTn        Decimal  @db.Decimal(18, 4)
+  precioUnitario    Decimal  @db.Decimal(18, 2)
+  ubicacionSiloId   String?
+  referenciaStockId String?
+
+  venta      Venta               @relation(fields: [ventaId], references: [id])
+  producto   Producto            @relation(fields: [productoId], references: [id])
+  calidad    Calidad?            @relation(fields: [calidadId], references: [id])
+  ubicacion  UbicacionSilo?      @relation(fields: [ubicacionSiloId], references: [id])
+  movCosecha MovimientoCosecha[]
+
+  @@index([ventaId])
+}
+
+/**
+ * =========================
+ * USUARIOS Y SESIONES
+ * =========================
+ */
+
+/// Qué ve cada uno (decisión de Iván): el administrador, todo; el gerente, todo menos los usuarios; el
+/// trabajador mira Actividades, Campos e Inventario sin cambiar nada; el técnico, Maquinaria. Las reglas
+/// viven en lib/auth/permisos.ts.
+enum RolUsuario {
+  ADMIN
+  TRABAJADOR
+  TECNICO
+  GERENTE
+}
+
+model Usuario {
+  id           String     @id @default(uuid())
+  // Con lo que se entra, en minúsculas.
+  usuario      String     @unique
+  nombre       String
+  rol          RolUsuario
+  // scrypt con sal propia (lib/auth/password.ts); la contraseña nunca se guarda.
+  passwordHash String
+  createdAt    DateTime   @default(now())
+  deletedAt    DateTime?
+
+  sesiones   Sesion[]
+  // Su ficha de trabajador (horas, tareas), si trabaja en el campo.
+  trabajador Trabajador?
+}
+
+/// Una sesión abierta. La cookie lleva un token al azar; acá se guarda solo su hash.
+model Sesion {
+  id        String   @id @default(uuid())
+  usuarioId String
+  tokenHash String   @unique
+  creadaEn  DateTime @default(now())
+  expiraEn  DateTime
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id])
+
+  @@index([usuarioId])
+}

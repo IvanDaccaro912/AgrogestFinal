@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "Producto" ALTER COLUMN "tipo" SET DEFAULT 'INSUMO';
