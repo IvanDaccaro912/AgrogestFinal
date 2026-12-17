@@ -1,5 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { z } from "zod";
+
+const reglasCampo = z.object({
+    nombre: z.string().trim().min(1, "Falta el nombre"),
+    ubicacion: z.string().trim().min(1, "Falta la ubicación"),
+    hectareas: z.coerce
+        .number({ invalid_type_error: "La cantidad de hectáreas tienen que ser definidas por números" })
+        .positive("La cantidad de hectáreas debe ser mayor a cero")
+});
 
 export async function GET() {
     const campos = await prisma.campo.findMany({
@@ -14,11 +23,19 @@ export async function GET() {
 export async function POST(pedidos: Request) {
     const datos = await pedidos.json();
 
+    const revision = reglasCampo.safeParse(datos);
+
+    if (!revision.success) {
+        return NextResponse.json({ error: revision.error.issues[0].message }, { status: 400 });
+    }
+
+
     const campo = await prisma.campo.create({
-        data: { nombre: datos.nombre, ubicacion: datos.ubicacion, hectareas: datos.hectareas },
+        data: revision.data,
 
     })
 
     return NextResponse.json({ data: campo }, { status: 201 });
 
 }
+

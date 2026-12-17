@@ -10,17 +10,26 @@ type Campo = { id: string; nombre: string, ubicacion: string; hectareas: string 
 export default function Campos() {
     const [campos, setCampos] = useState<Campo[]>([]);
 
-    const [nombre, setNombre] = useState("")
-    const [ubicacion, setUbicacion] = useState("")
-    const [hectareas, setHectareas] = useState("")
+    const [nombre, setNombre] = useState("");
+    const [ubicacion, setUbicacion] = useState("");
+    const [hectareas, setHectareas] = useState("");
+    const [error, setError] = useState("");
 
     async function agregar() {
 
-        await fetch("/api/campos", {
+        const respuesta = await fetch("/api/campos", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ nombre, ubicacion, hectareas }),
         })
+
+if (!respuesta.ok) {
+    const json = await respuesta.json();
+    setError(json.error);
+    return;
+}
+
+setError("");
 
         setNombre("");
         setUbicacion("");
@@ -41,21 +50,22 @@ export default function Campos() {
     return (
         <div className="p-6">
             <h1 className="text-3xl font-bold">Campos</h1>
-            <p className="mt-2">esta pagina es para la gestion de los campos</p>
+            <p className="mt-2">esta página es para la gestion de los campos</p>
             <div className="mt-4 flex gap-2">
                 <Input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre"></Input>
-                <Input value={ubicacion} onChange={(e) => setUbicacion(e.target.value)} placeholder="Ubicacion"></Input>
-                <Input value={hectareas} onChange={(e) => setHectareas(e.target.value)} placeholder="Hectareas"></Input>
+                <Input value={ubicacion} onChange={(e) => setUbicacion(e.target.value)} placeholder="Ubicación"></Input>
+                <Input value={hectareas} onChange={(e) => setHectareas(e.target.value)} placeholder="Hectáreas"></Input>
                 <Button onClick={agregar}>Agregar</Button>
             </div>
 
+{error && <p className="mt-2 text-red-600">{error}</p>}
 
             <Table>
                 <TableHeader>
                     <TableRow>
                         <TableHead>Campo</TableHead>
-                        <TableHead>Ubicacion</TableHead>
-                        <TableHead>Hectareas</TableHead>
+                        <TableHead>Ubicación</TableHead>
+                        <TableHead>Hectáreas</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
