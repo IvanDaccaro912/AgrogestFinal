@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 
-type Campo =  {id: string; nombre: string, ubicacion: string; hectareas: string}
+type Campo = { id: string; nombre: string, ubicacion: string; hectareas: string }
 
 export default function Campos() {
     const [campos, setCampos] = useState<Campo[]>([]);
@@ -14,24 +14,29 @@ export default function Campos() {
     const [ubicacion, setUbicacion] = useState("")
     const [hectareas, setHectareas] = useState("")
 
-    function agregar() {
-        setCampos([...campos, { id: String(campos.length +1), nombre: nombre, ubicacion: ubicacion, hectareas: (hectareas)},
+    async function agregar() {
 
-        ]);
+        await fetch("/api/campos", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ nombre, ubicacion, hectareas }),
+        })
+
         setNombre("");
         setUbicacion("");
         setHectareas("");
+        cargar();
     };
 
-async function cargar() {
-    const respuesta = await fetch("/api/campos");
-    const json = await respuesta.json();
-    setCampos(json.data);
-}
+    async function cargar() {
+        const respuesta = await fetch("/api/campos");
+        const json = await respuesta.json();
+        setCampos(json.data);
+    }
 
-useEffect(()=> {
-    cargar();
-}, []);
+    useEffect(() => {
+        cargar();
+    }, []);
 
     return (
         <div className="p-6">
@@ -41,9 +46,9 @@ useEffect(()=> {
                 <Input value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre"></Input>
                 <Input value={ubicacion} onChange={(e) => setUbicacion(e.target.value)} placeholder="Ubicacion"></Input>
                 <Input value={hectareas} onChange={(e) => setHectareas(e.target.value)} placeholder="Hectareas"></Input>
-                    <Button onClick={agregar}>Agregar</Button>
+                <Button onClick={agregar}>Agregar</Button>
             </div>
-        
+
 
             <Table>
                 <TableHeader>
