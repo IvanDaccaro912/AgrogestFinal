@@ -29,13 +29,13 @@ export async function POST(pedidos: Request) {
         return NextResponse.json({ error: revision.error.issues[0].message }, { status: 400 });
     }
 
-const repetido = await prisma.campo.findUnique({
-    where: { nombre: revision.data.nombre },
-});
+    const repetido = await prisma.campo.findUnique({
+        where: { nombre: revision.data.nombre },
+    });
 
-if (repetido) {
-    return NextResponse.json({ error: "Ya existe un campo con ese nombre"}, {status: 400});
-}
+    if (repetido) {
+        return NextResponse.json({ error: "Ya existe un campo con ese nombre" }, { status: 400 });
+    }
 
     const campo = await prisma.campo.create({
         data: revision.data,

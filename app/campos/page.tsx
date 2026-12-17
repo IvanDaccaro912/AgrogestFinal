@@ -23,19 +23,27 @@ export default function Campos() {
             body: JSON.stringify({ nombre, ubicacion, hectareas }),
         })
 
-if (!respuesta.ok) {
-    const json = await respuesta.json();
-    setError(json.error);
-    return;
-}
+        if (!respuesta.ok) {
+            const json = await respuesta.json();
+            setError(json.error);
+            return;
+        }
 
-setError("");
+        setError("");
 
         setNombre("");
         setUbicacion("");
         setHectareas("");
         cargar();
     };
+
+    async function borrar(id: string) {
+        if (!confirm("¿Seguro querés borrar este Campo?")) return;
+
+        await fetch("/api/campos/" + id, { method: "DELETE" });
+        cargar();
+
+    }
 
     async function cargar() {
         const respuesta = await fetch("/api/campos");
@@ -58,7 +66,7 @@ setError("");
                 <Button onClick={agregar}>Agregar</Button>
             </div>
 
-{error && <p className="mt-2 text-red-600">{error}</p>}
+            {error && <p className="mt-2 text-red-600">{error}</p>}
 
             <Table>
                 <TableHeader>
@@ -66,6 +74,7 @@ setError("");
                         <TableHead>Campo</TableHead>
                         <TableHead>Ubicación</TableHead>
                         <TableHead>Hectáreas</TableHead>
+                        <TableHead>Acciones</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -74,6 +83,9 @@ setError("");
                             <TableCell>{campo.nombre}</TableCell>
                             <TableCell>{campo.ubicacion}</TableCell>
                             <TableCell>{campo.hectareas}</TableCell>
+                            <TableCell>
+                                <Button variant="destructive" onClick={() => borrar(campo.id)}>Borrar</Button>
+                            </TableCell>
                         </TableRow>
                     ))}
                 </TableBody>
